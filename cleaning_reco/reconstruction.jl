@@ -246,3 +246,68 @@ function reconstruct_gre_mre(
         magnitude
     )
 end
+
+# =========================================================
+# Reconstruction MP2RAGE Bruker
+# =========================================================
+
+function reconstruct_mp2rage(raw_path;
+                             readout_length=128,
+                             matrix_phase=128,
+                             num_TI=2)
+
+    raw_data, num_channels, _ = read_bruker_raw(
+        raw_path;
+        readout_length=readout_length,
+        matrix_phase=matrix_phase,
+        num_ts=num_TI
+    )
+
+    # =====================================================
+    # Reshape
+    #
+    # raw_data :
+    # (readout*channels , phase*TI)
+    #
+    # -->
+    #
+    # (readout , channels , TI , phase)
+    # =====================================================
+
+    data = reshape(
+        raw_data,
+        readout_length,
+        num_channels,
+        matrix_phase,
+        num_TI
+    )
+
+    # =====================================================
+    # Reorder
+    #
+    # (readout , phase , channels , TI)
+    # =====================================================
+
+    data = permutedims(data, (1,3,2,4))
+
+    # =====================================================
+    # FFT
+    # =====================================================
+
+    img_raw = fftshift(
+                fft(
+                    fftshift(data),
+                    [1,2]
+                )
+             )
+
+    #img_raw = reconstruct_image(data)
+
+    # =====================================================
+    # Sum-of-squares
+    # =====================================================
+
+    image_sos = sos(img_raw)
+
+    return image_sos, img_raw, data, raw_data
+end

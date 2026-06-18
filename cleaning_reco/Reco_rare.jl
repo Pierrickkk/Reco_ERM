@@ -18,7 +18,7 @@ path_rare = scan_path(session_1606_souris,20)
 
 
 path_rare = path_scan
-img_tse, img_fft, raw_data, kspace, data = reconstruct_rare_mre2(path_rare; num_polarity=2, etl=2,readout_length=96,matrix_phase=96)
+img_tse, img_fft, raw_data, kspace, data = reconstruct_rare_mre(path_rare; num_polarity=2, etl=2,readout_length=96,matrix_phase=96)
 # =========================================================
 # Normalize
 # =========================================================

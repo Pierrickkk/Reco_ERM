@@ -20,6 +20,14 @@ function reconstruct_rare_mre(raw_path;
     # -------------------------
     nshots = Int(matrix_phase ÷ etl)
 
+    pe_steps = collect(1:(etl * nshots)) .- 0.5 * etl * nshots .- 1
+
+    if iseven(etl)
+        pe_steps = circshift(pe_steps, -round(Int, nshots / 2))
+    end
+
+    pe_order = reshape(pe_steps, nshots, etl)'
+
     # -------------------------
     # load raw data (IO layer in utils.jl)
     # -------------------------
@@ -60,6 +68,7 @@ function reconstruct_rare_mre(raw_path;
         num_polarity
     )
 
+    ky_center = (matrix_phase ÷ 2) + 1
     # -------------------------
     # fill k-space
     # -------------------------
@@ -68,8 +77,8 @@ function reconstruct_rare_mre(raw_path;
             for shot = 1:nshots
                 for ts = 1:num_ts
 
-                    ky = shot + (echo-1)*nshots
-
+                    #ky = shot + (echo-1)*nshots
+                    ky = Int(pe_order[echo, shot] + ky_center)
                     kspace[:,ky,:,ts,pol] .=
                         data[:,echo,:,pol,shot,ts]
 
@@ -88,7 +97,7 @@ function reconstruct_rare_mre(raw_path;
     # -------------------------
     img_sos = sos(img_fft)
 
-    return img_sos, img_fft, raw_data, kspace, data
+    return img_sos, img_fft, raw_data, kspace, data, pe_order
 end
 
 
@@ -127,9 +136,7 @@ function reconstruct_tse(raw_path;
 
     for shot in 1:nshots
         for echo in 1:etl
-
             ky = shot + (echo-1)*nshots
-
             kspace[:,ky,:] .= data[:,:,echo,shot]
 
         end

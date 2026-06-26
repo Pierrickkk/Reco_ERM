@@ -5,10 +5,12 @@ using CairoMakie
 using Statistics
 using LinearAlgebra
 using MriResearchTools 
+using Plots
 include("datasets.jl")
 include("utils.jl")
 include("reconstruction.jl")
 output_folder = "/workspace_QMRI/PROJECTS_DATA/2026_RECH_bruker_pulseq/plot_reco"
+FLAG_SAVE = 1
 
 
 session_1606_gel = Session(
@@ -21,27 +23,52 @@ session_1606_souris = Session(
     "20260616_165802_PB_TEST_SOURIS_1606_PB_TEST_SOURIS_1606_1_1"
 )
 
-path_rare = scan_path(session_1606_gel,27)
+session_2306_gel = Session(
+    "2306",
+    "20260623_093018_PB_GEL_2306_PB_GEL_2306_1_1"
+)
+
+session_2406_gel = Session(
+    "2406",
+    "20260624_143746_PB_GEL_2406_PB_GEL_2406_1_1"
+)
+
+path_rare = scan_path(session_2406_gel,5)
+
+num_polarity=2
+etl=4
+readout_length = 128
+matrix_phase = readout_length
+num_ts=1
+channel = 2
 
 test = splitpath(path_rare)[end-2:end]
 out_path = joinpath(output_folder, test[1], test[2], test[3])
 mkpath(out_path)
 
-num_polarity=2
-etl=8
-readout_length = 128
-matrix_phase = readout_length
-
-
-img_tse, img_fft, raw_data, kspace, data, pe_order = reconstruct_rare_mre(path_rare; num_polarity=num_polarity, etl=etl,readout_length=readout_length,matrix_phase=matrix_phase)
+img_tse, img_fft, raw_data, kspace, data, phase_wrapped, phase_unwrapped, magnitude, pe_order = reconstruct_rare_mre(path_rare; num_polarity=num_polarity, etl=etl,readout_length=readout_length,matrix_phase=matrix_phase, num_ts=num_ts, channel_phase=channel)
 # =========================================================
 # Normalize
 # =========================================================
 
-heatmap(abs.(data[:,:,1,1,1,1]))
-heatmap(abs.(kspace[:,:,1,1,1]))
-heatmap(abs.(raw_data[:,:]))
 
+
+fig = Figure(size = (600, 1400))
+
+ax1 = Axis(fig[1,1], title = "Data")
+hm1 = CairoMakie.heatmap!(ax1, abs.(data[:,:,1,1,1,1]))
+Colorbar(fig[1,2], hm1)
+
+ax2 = Axis(fig[2,1], title = "K-space")
+hm2 = CairoMakie.heatmap!(ax2, abs.(kspace[:,:,1,1,1]))
+Colorbar(fig[2,2], hm2)
+
+ax3 = Axis(fig[3,1], title = "Raw data")
+hm3 = CairoMakie.heatmap!(ax3, abs.(raw_data))
+Colorbar(fig[3,2], hm3)
+
+display(fig)
+save(out_path * "/rawdata.png", fig)
 
 img_tse ./= maximum(img_tse)
 
@@ -52,50 +79,178 @@ img_tse ./= maximum(img_tse)
 fig = Figure(size=(1000,500))
 
 ax1 = Axis(fig[1,1], title="1")
-heatmap!(ax1, img_tse[:,:,1,1])
+hm1 = CairoMakie.heatmap!(ax1, img_tse[:,:,1,1])
+Colorbar(fig[1,2], hm1)
 
-ax2 = Axis(fig[1,2], title="2")
-heatmap!(ax2, img_tse[:,:,1,2])
+ax2 = Axis(fig[1,3], title="2")
+hm2 = CairoMakie.heatmap!(ax2, img_tse[:,:,1,2])
+Colorbar(fig[1,4], hm1)
 
 display(fig)
-save(out_path * "/magnitude.png", fig)
+if FLAG_SAVE >= 1
+    save(out_path * "/magnitude.png", fig)
+end
 
-heatmap(angle.(img_fft[:,:,1,1,1]))
-heatmap(abs.(img_fft[:,:,1,1,1]))
+
+
+
+r = Plots.plot(
+    xlabel="Readout",
+    ylabel="Phase (rad)",
+    title="Toutes les lignes",
+    legend=true
+)
+
+
+Plots.plot!(r, angle.(img_pos[:, 80]), alpha=1,)
+Plots.plot!(r, angle.(img_neg[:, 80]), alpha=1)
+Plots.plot!(r, angle.(img_pos2[:, 80]), alpha=1)
+Plots.plot!(r, angle.(img_neg2[:, 80]), alpha=1)
+
+
+display(r)
+
+
+
 
 
 
 img_pos = img_fft[:, :, 1, 1, 1]
 img_neg = img_fft[:, :, 1, 1, 2]
+
+img_pos2 = img_fft[:, :, 2, 1, 1]
+img_neg2 = img_fft[:, :, 2, 1, 2]
+fig = Figure(size=(1000,500))
+colormaxpos = 3.1415
+colorange = (-3.1415,3.1415)
+pos_un = romeo(angle.(img_pos[:,:]); mag=abs.(img_pos[:,:]))
+neg_un = romeo(angle.(img_neg[:,:]); mag=abs.(img_neg[:,:]))
+pos2_un = romeo(angle.(img_pos2[:,:]); mag=abs.(img_pos2[:,:]))
+neg2_un = romeo(angle.(img_neg2[:,:]); mag=abs.(img_neg2[:,:]))
+
+ax1 = Axis(fig[1,1], title="pos")
+hm1 = CairoMakie.heatmap!(ax1, pos_un, colormap=:RdBu, colorrange=(-colormaxpos,colormaxpos))
+Colorbar(fig[1,2], hm1)
+
+
+ax2 = Axis(fig[1,3], title="neg")
+hm2 = CairoMakie.heatmap!(ax2, neg_un, colormap=:RdBu, colorrange=(-colormaxpos,colormaxpos))
+Colorbar(fig[1,4], hm2)
+
+ax3 = Axis(fig[2,1], title="pos2")
+hm3 = CairoMakie.heatmap!(ax3, pos2_un, colormap=:RdBu, colorrange=colorange)
+Colorbar(fig[2,2], hm3)
+
+ax4 = Axis(fig[2,3], title="neg2")
+hm4 = CairoMakie.heatmap!(ax4, neg2_un, colormap=:RdBu, colorrange=colorange)
+Colorbar(fig[2,4], hm4)
+
+display(fig)
+
+if FLAG_SAVE >= 1
+    save(out_path * "/pos_neg_phase.png", fig)
+end
+
 fig = Figure(size=(1000,500))
 
 ax1 = Axis(fig[1,1], title="pos")
-heatmap!(ax1, angle.(img_pos))
+hm1 = CairoMakie.heatmap!(ax1, abs.(img_pos))
 
 ax2 = Axis(fig[1,2], title="neg")
-heatmap!(ax2, angle.(img_neg))
+CairoMakie.heatmap!(ax2, abs.(img_neg))
+
+ax3 = Axis(fig[1,3], title="pos2")
+CairoMakie.heatmap!(ax3, abs.(img_pos2))
+
+ax4 = Axis(fig[1,4], title="neg2")
+CairoMakie.heatmap!(ax4, abs.(img_neg2))
 
 display(fig)
-save(out_path * "/pos_neg.png", fig)
-
-heatmap(angle.(img_fft[:,:,1,1,1]))
-heatmap(abs.(img_fft[:,:,1,1,1]))
 
 
-# Phase wrappée et magnitude
-phase_wrapped = angle.(img_pos .* conj.(img_neg))
-magnitude     = abs.(img_pos) .+ abs.(img_neg)  # guide de qualité pour ROMEO
+fig = Figure(size=(1000,500))
 
-# ROMEO unwrapping 2D
-phase_unwrapped = romeo(phase_wrapped; mag=magnitude)
+ax1 = Axis(fig[1,1], title="pos")
+CairoMakie.heatmap!(ax1, angle.(img_pos))
 
-fig = Figure(resolution=(1200, 400))
-ax1 = Axis(fig[1,1], title="Phase wrappée")
-ax2 = Axis(fig[1,3], title="ROMEO unwrappée")
-ax3 = Axis(fig[1,4], title="Magnitude")
-hm1 = heatmap!(ax1, phase_wrapped,   colormap=:RdBu, colorrange=(-0.75, 0.75))
+ax2 = Axis(fig[1,2], title="neg")
+CairoMakie.heatmap!(ax2, angle.(img_neg))
+
+ax3 = Axis(fig[1,3], title="pos2")
+CairoMakie.heatmap!(ax3, angle.(img_pos2))
+
+ax4 = Axis(fig[1,4], title="neg2")
+CairoMakie.heatmap!(ax4, angle.(img_neg2))
+
+display(fig)
+
+
+
+
+
+fig = Figure(size=(1000,500))
+
+ax1 = Axis(fig[1,1], title="neg pos")
+hm1 = CairoMakie.heatmap!(ax1, angle.(img_neg) - angle.(img_pos))
 Colorbar(fig[1,2], hm1)
-heatmap!(ax2, phase_unwrapped, colormap=:RdBu, colorrange=(-0.75, 0.75))
-heatmap!(ax3, magnitude, colormap=:viridis)
+
+ax2 = Axis(fig[1,3], title="neg neg2")
+hm2 = CairoMakie.heatmap!(ax2, angle.(img_neg) - angle.(img_neg2))
+Colorbar(fig[1,4], hm2)
+
+ax3 = Axis(fig[1,5], title=" neg pos2")
+hm3 = CairoMakie.heatmap!(ax3, angle.(img_neg) - angle.(img_pos2))
+Colorbar(fig[1,6], hm3)
+
+ax4 = Axis(fig[1,7], title="neg2")
+CairoMakie.heatmap!(ax4, abs.(img_neg2))
+
 display(fig)
-save(out_path * "/phase_mre.png", fig)
+
+if num_ts > 1
+    heatmap(abs.(img_tse[:,:,2,1]))
+
+    fig = Figure(resolution=(1200, 400))
+    ax1 = Axis(fig[1,1], title="Phase wrappée ts1")
+    ax2 = Axis(fig[1,3], title="ROMEO unwrappée ts1")
+    ax3 = Axis(fig[1,4], title="Magnitude ts1")
+    hm1 = heatmap!(ax1, phase_wrapped[:,:,1],   colormap=:RdBu, colorrange=(-0.75, 0.75))
+    Colorbar(fig[1,2], hm1)
+    heatmap!(ax2, phase_unwrapped[:,:,1], colormap=:RdBu, colorrange=(-0.75, 0.75))
+    hm = heatmap!(ax3, magnitude[:,:,1],  colormap=:viridis)
+    Colorbar(fig[1,5], hm)
+    display(fig)
+    if FLAG_SAVE >= 1
+        save(out_path * "/phase_mre.png", fig)
+        make_phase_gif(phase_wrapped, phase_unwrapped, magnitude,out_path)
+    end
+end
+
+
+
+
+
+#phase_wrapped = angle.(img_pos .* conj.(img_pos2))
+#magnitude     = abs.(img_pos) .+ abs.(img_pos2)  # guide de qualité pour ROMEO
+#
+## ROMEO unwrapping 2D
+#phase_unwrapped = romeo(phase_wrapped; mag=magnitude)
+
+if num_ts == 1
+    CairoMakie.heatmap!(abs.(img_tse[:,:,1,2]))
+    colormax = 3.1415
+    fig = Figure(resolution=(1200, 400))
+    ax1 = Axis(fig[1,1], title="Phase wrappée")
+    ax2 = Axis(fig[1,3], title="ROMEO unwrappée")
+    ax3 = Axis(fig[1,4], title="Magnitude")
+    hm1 = CairoMakie.heatmap!(ax1, phase_wrapped[:,:,1],   colormap=:RdBu,colorrange=(-colormax,colormax))
+    Colorbar(fig[1,2], hm1)
+    CairoMakie.heatmap!(ax2, phase_unwrapped[:,:,1], colormap=:RdBu,colorrange=(-colormax,colormax))
+    hm = CairoMakie.heatmap!(ax3, magnitude[:,:,1],  colormap=:viridis)
+    Colorbar(fig[1,5], hm)
+    display(fig)
+    if FLAG_SAVE >= 1
+        save(out_path * "/phase_mre.png", fig)
+    end
+end
+

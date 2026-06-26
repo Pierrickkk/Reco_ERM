@@ -13,7 +13,8 @@ function reconstruct_rare_mre(raw_path;
     matrix_phase   = 128,
     etl            = 1,
     num_ts         = 1,
-    num_polarity   = 2)
+    num_polarity   = 2,
+    channel_phase  = 1)
 
     # -------------------------
     # derived parameters
@@ -26,8 +27,8 @@ function reconstruct_rare_mre(raw_path;
         pe_steps = circshift(pe_steps, -round(Int, nshots / 2))
     end
 
-    pe_order = reshape(pe_steps, nshots, etl)'
-
+    pe_order = reshape(pe_steps, nshots, etl)
+  
     # -------------------------
     # load raw data (IO layer in utils.jl)
     # -------------------------
@@ -38,7 +39,7 @@ function reconstruct_rare_mre(raw_path;
         etl=etl,
         num_ts=num_ts,
         num_polarity=num_polarity
-    )
+    ) 
 
     # -------------------------
     # reshape raw stream
@@ -78,7 +79,7 @@ function reconstruct_rare_mre(raw_path;
                 for ts = 1:num_ts
 
                     #ky = shot + (echo-1)*nshots
-                    ky = Int(pe_order[echo, shot] + ky_center)
+                    ky = Int(pe_order[shot, echo] + ky_center)
                     kspace[:,ky,:,ts,pol] .=
                         data[:,echo,:,pol,shot,ts]
 
@@ -97,7 +98,30 @@ function reconstruct_rare_mre(raw_path;
     # -------------------------
     img_sos = sos(img_fft)
 
-    return img_sos, img_fft, raw_data, kspace, data, pe_order
+    if num_polarity < 2
+        error("Phase extraction requires num_polarity = 2")
+    end
+
+    img_pos = img_fft[:,:,channel_phase,:,1]
+    img_neg = img_fft[:,:,channel_phase,:,2]
+
+    phase_wrapped = Array{Float64,3}(undef, size(img_fft,1), size(img_fft,2), num_ts)
+    magnitude = Array{Float64,3}(undef, size(img_fft,1), size(img_fft,2), num_ts)
+
+    for t in 1:num_ts
+        phase_wrapped[:,:,t] .= angle.(
+            img_pos[:,:,t] .* conj.(img_neg[:,:,t])
+        )
+        magnitude[:,:,t] .= abs.(img_pos[:,:,t]) .+ abs.(img_neg[:,:,t])
+        phase_unwrapped[:,:,t] .= romeo(
+            phase_wrapped[:,:,t];
+            mag = magnitude[:,:,t]
+        )
+    end
+
+
+
+    return img_sos, img_fft, raw_data, kspace, data, phase_wrapped, phase_unwrapped, magnitude,pe_order
 end
 
 

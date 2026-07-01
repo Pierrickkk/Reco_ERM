@@ -81,21 +81,21 @@ function make_phase_gif(phase_wrapped, phase_unwrapped, magnitude, outdir;
     ph_unwrapped = Observable(phase_unwrapped[:,:,1])
     mag          = Observable(magnitude[:,:,1])
 
-    hm1 = heatmap!(
+    hm1 = CairoMakie.heatmap!(
         ax1,
         ph_wrapped;
         colormap=:RdBu,
         colorrange=(-0.75, 0.75)
     )
 
-    hm2 = heatmap!(
+    hm2 = CairoMakie.heatmap!(
         ax2,
         ph_unwrapped;
         colormap=:RdBu,
         colorrange=(-0.75, 0.75)
     )
 
-    hm3 = heatmap!(
+    hm3 = CairoMakie.heatmap!(
         ax3,
         mag;
         colormap=:viridis

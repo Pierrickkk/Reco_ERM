@@ -113,12 +113,16 @@ function reconstruct_rare_mre(raw_path;
             img_pos[:,:,t] .* conj.(img_neg[:,:,t])
         )
         magnitude[:,:,t] .= abs.(img_pos[:,:,t]) .+ abs.(img_neg[:,:,t])
+    end
+
+    phase_unwrapped = similar(phase_wrapped)
+
+    for t in 1:num_ts
         phase_unwrapped[:,:,t] .= romeo(
             phase_wrapped[:,:,t];
             mag = magnitude[:,:,t]
         )
     end
-
 
 
     return img_sos, img_fft, raw_data, kspace, data, phase_wrapped, phase_unwrapped, magnitude,pe_order

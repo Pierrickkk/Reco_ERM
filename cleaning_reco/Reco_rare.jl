@@ -10,6 +10,7 @@ include("datasets.jl")
 include("utils.jl")
 include("reconstruction.jl")
 output_folder = "/workspace_QMRI/PROJECTS_DATA/2026_RECH_bruker_pulseq/plot_reco"
+
 FLAG_SAVE = 1
 
 
@@ -33,14 +34,20 @@ session_2406_gel = Session(
     "20260624_143746_PB_GEL_2406_PB_GEL_2406_1_1"
 )
 
-path_rare = scan_path(session_2406_gel,5)
+session_3006 = Session(
+    "3006",
+    "20260630_100906_PB_2can_3006_PB_2can_3006_1_1"
+)
+
+
+path_rare = scan_path(session_3006,7)
 
 num_polarity=2
 etl=4
 readout_length = 128
 matrix_phase = readout_length
-num_ts=1
-channel = 2
+num_ts=4
+channel = 1
 
 test = splitpath(path_rare)[end-2:end]
 out_path = joinpath(output_folder, test[1], test[2], test[3])
@@ -92,7 +99,11 @@ if FLAG_SAVE >= 1
 end
 
 
+img_pos = img_fft[:, :, 1, 1, 1]
+img_neg = img_fft[:, :, 1, 1, 2]
 
+img_pos2 = img_fft[:, :, 2, 1, 1]
+img_neg2 = img_fft[:, :, 2, 1, 2]
 
 r = Plots.plot(
     xlabel="Readout",
@@ -109,20 +120,16 @@ Plots.plot!(r, angle.(img_neg2[:, 80]), alpha=1)
 
 
 display(r)
+save(out_path * "/phase_plot.png", r)
 
 
 
 
 
 
-img_pos = img_fft[:, :, 1, 1, 1]
-img_neg = img_fft[:, :, 1, 1, 2]
-
-img_pos2 = img_fft[:, :, 2, 1, 1]
-img_neg2 = img_fft[:, :, 2, 1, 2]
 fig = Figure(size=(1000,500))
-colormaxpos = 3.1415
-colorange = (-3.1415,3.1415)
+colormaxpos = 0.75
+colorange = (-0.75, 0.75)
 pos_un = romeo(angle.(img_pos[:,:]); mag=abs.(img_pos[:,:]))
 neg_un = romeo(angle.(img_neg[:,:]); mag=abs.(img_neg[:,:]))
 pos2_un = romeo(angle.(img_pos2[:,:]); mag=abs.(img_pos2[:,:]))
@@ -208,16 +215,16 @@ CairoMakie.heatmap!(ax4, abs.(img_neg2))
 display(fig)
 
 if num_ts > 1
-    heatmap(abs.(img_tse[:,:,2,1]))
+    CairoMakie.heatmap(abs.(img_tse[:,:,2,1]))
 
     fig = Figure(resolution=(1200, 400))
     ax1 = Axis(fig[1,1], title="Phase wrappée ts1")
     ax2 = Axis(fig[1,3], title="ROMEO unwrappée ts1")
     ax3 = Axis(fig[1,4], title="Magnitude ts1")
-    hm1 = heatmap!(ax1, phase_wrapped[:,:,1],   colormap=:RdBu, colorrange=(-0.75, 0.75))
+    hm1 = CairoMakie.heatmap!(ax1, phase_wrapped[:,:,1],   colormap=:RdBu, colorrange=(-0.75, 0.75))
     Colorbar(fig[1,2], hm1)
-    heatmap!(ax2, phase_unwrapped[:,:,1], colormap=:RdBu, colorrange=(-0.75, 0.75))
-    hm = heatmap!(ax3, magnitude[:,:,1],  colormap=:viridis)
+    CairoMakie.heatmap!(ax2, phase_unwrapped[:,:,1], colormap=:RdBu, colorrange=(-0.75, 0.75))
+    hm = CairoMakie.heatmap!(ax3, magnitude[:,:,1],  colormap=:viridis)
     Colorbar(fig[1,5], hm)
     display(fig)
     if FLAG_SAVE >= 1

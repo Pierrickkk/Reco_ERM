@@ -99,7 +99,8 @@ function reconstruct_rare_mre(raw_path;
     img_sos = sos(img_fft)
 
     if num_polarity < 2
-        error("Phase extraction requires num_polarity = 2")
+        # error("Phase extraction requires num_polarity = 2")
+        return img_sos, img_fft, raw_data, kspace, data, pe_order
     end
 
     img_pos = img_fft[:,:,channel_phase,:,1]

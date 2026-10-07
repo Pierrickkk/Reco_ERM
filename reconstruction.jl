@@ -347,3 +347,69 @@ function reconstruct_mp2rage(raw_path;
 
     return image_sos, img_raw, data, raw_data
 end
+
+function reconstruct_gre(
+    raw_path;
+    readout_length = 128,
+    matrix_phase   = 128,
+    num_ts         = 1,
+    num_polarity   = 2,
+)
+
+    raw_data, num_channels, _ = read_bruker_raw(
+        raw_path;
+        readout_length=readout_length,
+        matrix_phase=matrix_phase,
+        etl=1,
+        num_ts=num_ts,
+        num_polarity=num_polarity
+    )
+
+    # =====================================================
+    # Reshape
+    #
+    # (RO*Coils , Phase*Polarity*TS)
+    #
+    # ->
+    #
+    # (RO, Coil, Polarity, Phase, TS)
+    # =====================================================
+
+    data = reshape(
+        raw_data,
+        readout_length,
+        num_channels,
+        num_polarity,
+        matrix_phase,
+        num_ts
+    )
+    # =====================================================
+    # Permute dimensions
+    #
+    # (RO, Coil, Polarity, Phase, TS)
+    #
+    # ->
+    #
+    # (RO, Phase,Coil, Polarity, TS)
+    # ==
+    data = permutedims(
+        data,
+        (1,4,2,3,5)
+    )
+
+    # =====================================================
+    # FFT
+    # =====================================================
+
+    img_fft = reconstruct_image(data)
+
+    # =====================================================
+    # SOS magnitude
+    # =====================================================
+
+    img_sos = sos(img_fft) 
+    return (
+        img_sos,
+        img_fft
+    )
+end

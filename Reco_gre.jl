@@ -29,8 +29,12 @@ img_sos, img_fft = reconstruct_gre(path_gre,readout_length=rol,matrix_phase=matr
 
 
 
+fig = Figure(resolution=(400, 400))
+ax1 = Axis(fig[1,1], title="image_job0")
+hm = heatmap!(ax1, abs.(img_sos[:,:,1]))
 
-heatmap(abs.(img_sos[:,:,1]))
+display(fig)
+save(path_gre * "/image_job0.png", fig)
 
 #fig = Figure(resolution=(1200, 400))
 #ax1 = Axis(fig[1,1], title="Phase wrappée")
